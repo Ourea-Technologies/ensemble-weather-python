@@ -18,7 +18,46 @@ pip install ensemble-weather
 
 ## Quickstart
 
-No signup and no API key: anonymous calls use the Free tier.
+A forecast at any coordinates in the forecast domain (CONUS), with a free
+API key. Create an account at https://oureawx.com/register, then make a key
+at https://oureawx.com/account, and export it:
+
+```sh
+export OUREA_API_KEY=ow_...
+```
+
+```python
+import os
+import sys
+
+from ensemble_weather import Client
+
+api_key = os.environ.get("OUREA_API_KEY")  # free API key, 1,000 coordinate forecasts a month
+if not api_key:
+    print("point_forecast: set OUREA_API_KEY to your free API key to run this example.")
+    sys.exit(0)
+
+with Client(api_key) as client:
+    forecast = client.get_point_forecast(45.3311, -121.6649, elevation_m=2000, max_hours=48)
+
+point = forecast.point
+if point is not None:
+    print(f"Forecast at {point.lat}, {point.lon}, {point.elevation} m ({point.elevation_source})")
+for hour in forecast.series.timeseries:
+    wind = hour.ensemble.wind_speed
+    print(f"{hour.valid_time:%a %H:%M} UTC  median wind {wind.median} m/s, p90 {wind.p90} m/s")
+```
+
+This is [`examples/point_forecast.py`](examples/point_forecast.py); CI runs it.
+A free key gets **1,000 forecasts by coordinates per UTC calendar month**.
+Past that, the call raises `RateLimitError` with `code ==
+"MONTHLY_QUOTA_EXCEEDED"` (a `429`) until 00:00 UTC on the 1st; its
+`retry_after` is the seconds until then. A Pro key is unmetered.
+
+### No key: named locations
+
+No signup and no key: forecasts for named locations (ski areas, passes,
+towns) are open to anonymous calls at the Free tier.
 
 ```python
 from ensemble_weather import Chance, Client
@@ -53,12 +92,17 @@ export OUREA_API_KEY=ow_...   # or: Client("ow_...")
 - **Anonymous** (no key): forecasts, current conditions and alerts for named
   locations at the Free tier (10-day horizon, latest run, the members'
   plume view), plus search and the catalog.
-- **Free key**: the same, with your own rate-limit budget.
-- **Pro key**: the 15-day horizon, forecasts and current conditions at any
-  coordinates (`get_point_forecast`, `get_point_current`), every member variable,
-  per-model breakdowns and historical runs.
+- **Free key**: the same, with your own rate-limit budget, plus 1,000
+  forecasts by coordinates (`get_point_forecast`) per UTC calendar month,
+  shared by the account's keys. Past that, `429 MONTHLY_QUOTA_EXCEEDED`
+  until the month turns. A key on a Plus or Founder account is a Free key.
+- **Pro key**: the 15-day horizon, unmetered forecasts by coordinates,
+  current conditions and alerts at coordinates (`get_point_current`,
+  `get_point_alerts`), every member variable, per-model breakdowns and
+  historical runs.
 
-See [pricing](https://oureawx.com/pricing). The key is sent only as
+Get a key: create an account at https://oureawx.com/register, then make a
+key at https://oureawx.com/account. See [pricing](https://oureawx.com/pricing). The key is sent only as
 `X-API-Key`, only to the API's own host, and never on the open routes
 (search, catalog detail, attribution), so those share the edge cache with
 everyone; pass `send_key_on_open_routes=True` to attribute every request to
@@ -181,13 +225,13 @@ stays `forecast_url`.
 
 | Example | Shows |
 |---|---|
-| [`quickstart.py`](examples/quickstart.py) | the program above, anonymous |
-| [`point_forecast.py`](examples/point_forecast.py) | a forecast at coordinates and an elevation (Pro key from `OUREA_API_KEY`) |
+| [`point_forecast.py`](examples/point_forecast.py) | the quickstart above: a forecast at coordinates and an elevation (free key from `OUREA_API_KEY`) |
+| [`quickstart.py`](examples/quickstart.py) | a named location, anonymous (no key) |
 | [`chance_of_snow.py`](examples/chance_of_snow.py) | several `prob` terms in one call, with windows and member counts |
 | [`storm_total.py`](examples/storm_total.py) | `totals` window distributions for precipitation and snowfall |
 | [`search_and_catalog.py`](examples/search_and_catalog.py) | search, then page through the catalog with the cursor |
 | [`current_and_alerts.py`](examples/current_and_alerts.py) | current conditions and active alerts for a location |
-| [`error_handling.py`](examples/error_handling.py) | catching an out-of-coverage error, the keyless alternative to `PRO_REQUIRED`; reading rate-limit state |
+| [`error_handling.py`](examples/error_handling.py) | `PRO_REQUIRED` on a Pro-only option (`models=True`), recognising `MONTHLY_QUOTA_EXCEEDED`, an out-of-coverage error; reading rate-limit state |
 | [`units.py`](examples/units.py) | the same forecast in metric and imperial |
 | [`async_forecast.py`](examples/async_forecast.py) | `AsyncClient` with `asyncio.gather` |
 | [`snow_report.py`](examples/snow_report.py) | `explore` rankings, a season to date, and the run-by-run snow trend |
@@ -213,7 +257,8 @@ except OutsideCoverageError as err:
 
 Connection errors, 429, 502, 503 and 504 are retried up to `max_retries`
 (default 2) with full-jitter backoff, honouring `Retry-After` (on 429, 503
-and 504) up to 60 s.
+and 504) up to 60 s. A longer `Retry-After`, such as the one on
+`MONTHLY_QUOTA_EXCEEDED`, is raised at once rather than waited out.
 Nothing else is retried. The rate-limit state the server reported is on
 `result.rate_limit` and `client.rate_limit` (`limit`, `remaining`, `reset`,
 `policy`); the SDK never hard-codes limits.

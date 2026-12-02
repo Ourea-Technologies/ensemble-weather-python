@@ -8,7 +8,7 @@ contract v1.
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-11-24
+## [0.1.0] - unreleased
 
 The first release on PyPI. Targets the v1 contract at ensemble-weather-spec
 7954268 (the server's public spec at 256cd770, byte for byte).
@@ -55,6 +55,15 @@ The first release on PyPI. Targets the v1 contract at ensemble-weather-spec
 
 ### Changed
 
+- Docs and examples follow the API's Free coordinate allowance (KAN-3847): a
+  Free API key gets 1,000 forecasts by coordinates per UTC calendar month,
+  then `429 MONTHLY_QUOTA_EXCEEDED`. The README quickstart now leads with
+  `examples/point_forecast.py`, a coordinate forecast with a free key from
+  `OUREA_API_KEY`, and keeps the anonymous named-location quickstart as the
+  no-signup path. `examples/error_handling.py` shows `PRO_REQUIRED` on a
+  Pro-only option (`models=True`) and recognises `MONTHLY_QUOTA_EXCEEDED` by
+  `RateLimitError.code`. The `get_point_forecast` docstrings no longer say it
+  needs a Pro key.
 - JSON fields that repeat a word of their own type have SDK names
   (BEHAVIOR.md 3.0, one table for every Ourea SDK). The decoder maps them,
   and `to_dict()` writes the JSON names back.

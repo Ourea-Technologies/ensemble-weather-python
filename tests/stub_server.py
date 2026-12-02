@@ -152,6 +152,8 @@ def route(path: str, query: dict[str, str], keyed: bool) -> tuple[int, dict[str,
     if parts[:1] == ["locations"] and len(parts) == 3:
         if parts[1:] != ["or", "mt-hood-meadows"]:
             return 404, _error("LOCATION_NOT_FOUND", f"No location {parts[1]}/{parts[2]}.")
+        if query.get("models") == "true" and not keyed:
+            return 403, _error("PRO_REQUIRED", "`models` requires a Pro subscription.")
         return 200, _forecast(query)
     if parts[:1] == ["locations"] and len(parts) in {4, 5}:
         sub = "/".join(parts[3:])
