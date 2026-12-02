@@ -9,7 +9,7 @@
 | `NotFoundError` | `LOCATION_NOT_FOUND`, `NOT_FOUND`, or 404/410 |
 | `InvalidRequestError` | `BAD_REQUEST`, `INVALID_COORDINATES`, `INVALID_ELEVATION`, `ELEVATION_REQUIRED`, or 400 |
 | `OutsideCoverageError` | `OUTSIDE_COVERAGE` (a 404) |
-| `RateLimitError` | `TOO_MANY_REQUESTS`, or 429 |
+| `RateLimitError` | `TOO_MANY_REQUESTS`, `MONTHLY_QUOTA_EXCEEDED`, or 429 |
 | `UnavailableError` | `FORECAST_UNAVAILABLE`, `TIMEOUT`, `INTERNAL_ERROR`, `DATABASE_ERROR`, `AUTH_UNAVAILABLE`, or 5xx |
 | `APIError` | any other error status |
 | `APIConnectionError` | no response: DNS, TLS, reset, timeout |
@@ -23,7 +23,12 @@ else the `X-Request-Id` header), `doc_url`, `param` (the query parameter a
 matched first, then the status, so a code this SDK does not know still lands
 in the right category.
 
-A `PRO_REQUIRED` refusal of a coordinate request carries `nearest_location`
+A Free key gets 1,000 forecasts by coordinates per UTC calendar month. Past
+that, `get_point_forecast` raises `RateLimitError` with `code ==
+"MONTHLY_QUOTA_EXCEEDED"`; its `Retry-After` is the seconds until 00:00 UTC
+on the 1st, far over 60 s, so it is raised at once, not retried.
+
+An anonymous coordinate request gets `PRO_REQUIRED`. That refusal carries `nearest_location`
 on the `PermissionDeniedError` when a named location is close enough (within
 10 km and 300 m of elevation): its forecast answers without a key.
 
