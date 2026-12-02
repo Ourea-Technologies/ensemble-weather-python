@@ -302,14 +302,21 @@ class AsyncClient:
         include: StrList | None = None,
         feels_like: StrList | None = None,
     ) -> ForecastResponse:
-        """The forecast at coordinates (``getPointForecast``). Needs a Pro key.
+        """The forecast at coordinates (``getPointForecast``). Needs an API key.
+
+        A Free key gets 1,000 of these per UTC calendar month, then
+        ``429 MONTHLY_QUOTA_EXCEEDED`` until the month turns; a Pro key is
+        unmetered. With no key the API answers ``PRO_REQUIRED``.
 
         ``elevation_m`` forecasts at that elevation instead of the terrain's.
         Coordinates are sent exactly as given. The other arguments are as for
         :meth:`forecast`.
 
         Raises:
-            PermissionDeniedError: The key is not Pro (``PRO_REQUIRED``).
+            PermissionDeniedError: No key (``PRO_REQUIRED``), or a Pro-only
+                option on a Free key.
+            RateLimitError: ``MONTHLY_QUOTA_EXCEEDED``: the Free key's month
+                is used up; ``retry_after`` is the seconds until it resets.
             OutsideCoverageError: The point is outside the forecast domain.
         """
         call = self._core.point_forecast(

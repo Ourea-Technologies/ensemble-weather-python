@@ -70,13 +70,21 @@ def test_examples_have_a_header_docstring() -> None:
         assert example.read_text(encoding="utf-8").startswith('"""'), example.name
 
 
+def _example_code(name: str) -> str:
+    text = (ROOT / "examples" / name).read_text(encoding="utf-8")
+    return text.split('"""', 2)[2].lstrip("\n")
+
+
 def test_readme_quickstart_is_the_example() -> None:
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     blocks = re.findall(r"```python\n(.*?)```", readme, flags=re.DOTALL)
-    quickstart = (ROOT / "examples" / "quickstart.py").read_text(encoding="utf-8")
-    assert blocks, "README has no Python code"
-    code = quickstart.split('"""', 2)[2].lstrip("\n")
-    assert blocks[0] == code, "the README quickstart must be examples/quickstart.py verbatim"
+    assert len(blocks) >= 2, "README has no Python code"
+    assert blocks[0] == _example_code("point_forecast.py"), (
+        "the README quickstart must lead with examples/point_forecast.py verbatim"
+    )
+    assert blocks[1] == _example_code("quickstart.py"), (
+        "the README's no-key snippet must be examples/quickstart.py verbatim"
+    )
 
 
 def test_point_forecast_without_key_says_so(stub: StubServer) -> None:
