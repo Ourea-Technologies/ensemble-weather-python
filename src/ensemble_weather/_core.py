@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import dataclasses
 import email.utils
-import hashlib
+import hmac
 import json
 import logging
 import math
@@ -96,6 +96,8 @@ API_KEY_ENV = "OUREA_API_KEY"
 BASE_URL_ENV = "OUREA_BASE_URL"
 
 _REDIRECTS = frozenset({301, 302, 307, 308})
+# Message for the per-key cache identity (see Core.prepare).
+_CACHE_IDENTITY_LABEL = b"ensemble-weather cache identity v1"
 _RETRY_STATUSES = frozenset({429, 502, 503, 504})
 _RETRY_AFTER_STATUSES = frozenset({429, 503, 504})
 
@@ -346,8 +348,12 @@ class Core:
         cache_key = None
         cached = None
         if self.cache is not None:
+            # The cache is partitioned per key, so one key's responses are never
+            # served to another, and the key itself never appears in a cache
+            # key. This is a fingerprint, not password storage: the key is the
+            # HMAC key over a fixed label, so the cache key does not reveal it.
             identity = (
-                hashlib.sha256(self._api_key.encode()).hexdigest()[:32]
+                hmac.new(self._api_key.encode(), _CACHE_IDENTITY_LABEL, "sha256").hexdigest()[:32]
                 if send_key and self._api_key is not None
                 else "anonymous"
             )
